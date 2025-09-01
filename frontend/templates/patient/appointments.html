@@ -1,0 +1,81 @@
+{% extends 'base_patient.html' %}
+{% block title %}Lịch hẹn của tôi{% endblock %}
+{% block content %}
+<h2>Lịch hẹn của tôi</h2>
+<a href="/patient/appointments/new" class="btn btn-success mb-3">Đặt lịch mới</a>
+<table class="table table-bordered">
+  <thead>
+    <tr>
+      <th>Bác sĩ</th><th>Ngày</th><th>Giờ</th><th>Trạng thái</th><th>Hành động</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for appt in appointments %}
+    <tr>
+      <td>{{ appt.ten_bac_si }}</td>
+      <td>{{ appt.ngay_hen }}</td>
+      <td>{{ appt.gio_hen }}</td>
+      <td>{{ appt.trang_thai }}</td>
+         <td>
+        {% if appt.trang_thai == 'Đã đặt' %}
+        <a href="#" onclick="cancelAppointment('{{ appt.ma_lich_hen }}', event)" class="btn btn-sm btn-danger">Hủy</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<script>
+function formatDate(dateString) {
+  if (!dateString) return "";
+  const date = new Date(dateString);
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+document.addEventListener('DOMContentLoaded', async function() {
+  const ma_benh_nhan = localStorage.getItem('ma_benh_nhan');
+  if (!ma_benh_nhan) {
+    alert('Không tìm thấy mã bệnh nhân!');
+    return;
+  }
+  const response = await fetch(`http://127.0.0.1:5000/booking/my_booking?ma_benh_nhan=${ma_benh_nhan}`);
+  const data = await response.json();
+
+  const tbody = document.querySelector('table tbody');
+  tbody.innerHTML = '';
+  data.forEach(appt => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${appt.ten_bac_si}</td>
+      <td>${formatDate(appt.ngay_hen)}</td>
+      <td>${appt.gio_hen}</td>
+      <td>${appt.trang_thai}</td>
+      <td>
+        ${appt.trang_thai === 'Đã đặt' ? `<a href="#" onclick="cancelAppointment('${appt.ma_lich_hen}', event)" class="btn btn-sm btn-danger">Hủy</a>` : ''}
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+});
+
+function cancelAppointment(ma_lich_hen, event) {
+  event.preventDefault();
+  if (!confirm("Bạn có chắc chắn muốn hủy lịch hẹn này?")) return;
+  fetch('http://localhost:5000/patient/appointments/' + ma_lich_hen + '/cancel', {
+    method: 'PUT'
+  })
+    .then(res => res.json())
+    .then(data => {
+      alert(data.message || "Đã hủy lịch hẹn!");
+      // Có thể reload lại danh sách lịch hẹn nếu muốn
+      location.reload();
+    })
+    .catch(err => {
+      alert("Lỗi khi hủy lịch hẹn!");
+    });
+}
+</script>
+{% endblock %} 

@@ -1,0 +1,133 @@
+{% extends 'base_patient.html' %}
+{% block title %}Thông tin Bác sĩ{% endblock %}
+{% block content %}
+<h2>Thông tin cá nhân</h2>
+<div id="patient-info-view"></div>
+<div id="patient-info-edit" style="display:none;"></div>
+<button id="edit-button" class="btn btn-warning mt-3">Sửa</button>
+
+<script>
+  const ma_benh_nhan = localStorage.getItem('ma_benh_nhan');
+  console.log("ma_benh_nhan trong localStorage:", ma_benh_nhan);
+
+  if (ma_benh_nhan) {
+    Promise.all([
+      fetch('http://localhost:5000/patients/' + ma_benh_nhan).then(res => res.json()),
+    ])
+      .then(([patient]) => {
+        console.log("Thông tin bệnh nhân:", patient);
+
+        // Nếu API trả về là mảng (do fetchall()), lấy phần tử đầu tiên
+        if (Array.isArray(patient)) {
+          patient = patient[0];
+        }
+
+        function formatDate(dateString) {
+          if (!dateString) return "";
+          const date = new Date(dateString);
+          const day = String(date.getDate()).padStart(2, '0');
+          const month = String(date.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
+          const year = date.getFullYear();
+          return `${day}/${month}/${year}`;
+        }
+
+        
+
+        // Hiển thị thông tin bệnh nhân (chế độ xem)
+        const viewHTML = `
+        <p><strong>Mã bệnh nhân:</strong> ${patient.ma_benh_nhan}</p>
+        <p><strong>Tên bệnh nhân:</strong> ${patient.ten_benh_nhan}</p>
+        <p><strong>Ngày sinh:</strong> ${formatDate(patient.ngay_sinh)}</p>
+        <p><strong>Số điện thoại:</strong> ${patient.so_dien_thoai}</p>
+        <p><strong>Địa chỉ:</strong> ${patient.dia_chi}</p>
+        <p><strong>Tiền sử bệnh:</strong> ${patient.tien_su_benh}</p>
+      `;
+        document.getElementById('patient-info-view').innerHTML = viewHTML;
+
+        // Nút sửa chuyển sang form cập nhật
+        document.getElementById('edit-button').addEventListener('click', () => {
+          document.getElementById('patient-info-view').style.display = 'none';
+          document.getElementById('edit-button').style.display = 'none';
+          renderEditForm(patient);
+          document.getElementById('patient-info-edit').style.display = 'block';
+        });
+      })
+      .catch(err => {
+        console.error("Lỗi khi tải dữ liệu:", err);
+        document.getElementById('patient-info-view').innerHTML = "<p>Lỗi khi tải dữ liệu bệnh nhân.</p>";
+      });
+
+    // Hiển thị form cập nhật
+    function renderEditForm(patient) {
+      const formHTML = `
+        <form id="update-form">
+          <div class="mb-3">
+            <label class="form-label">Mã bệnh nhân</label>
+            <input type="text" class="form-control" name="ma_benh_nhan" value="${patient.ma_benh_nhan}" readonly>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Tên bệnh nhân</label>
+            <input type="text" class="form-control" name="ten_benh_nhan" value="${patient.ten_benh_nhan}">
+          <div class="mb-3">
+            <label class="form-label">Ngày sinh</label>
+            <input type="date" class="form-control" name="ngay_sinh" value="${patient.ngay_sinh}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Số điện thoại</label>
+            <input type="text" class="form-control" name="so_dien_thoai" value="${patient.so_dien_thoai}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Địa chỉ</label>
+            <input type="text" class="form-control" name="dia_chi" value="${patient.dia_chi}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Tiền sử bệnh</label>
+            <input type="text" class="form-control" name="tien_su_benh" value="${patient.tien_su_benh}">
+          </div>
+          <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+        </form>
+      `;
+      document.getElementById('patient-info-edit').innerHTML = formHTML;
+
+      function formatDateForDB(dateString) {
+        // Nếu đã đúng dạng yyyy-mm-dd thì trả về luôn
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return dateString;
+        // Nếu dạng dd/mm/yyyy thì chuyển lại
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) {
+          const [day, month, year] = dateString.split('/');
+          return `${year}-${month}-${day}`;
+        }
+        return ""; // Không hợp lệ
+      }
+      
+      // Gửi cập nhật
+      document.getElementById('update-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const updatedData = {
+          ten_benh_nhan: document.querySelector('input[name="ten_benh_nhan"]').value,
+          ngay_sinh: formatDateForDB(document.querySelector('input[name="ngay_sinh"]').value),
+          so_dien_thoai: document.querySelector('input[name="so_dien_thoai"]').value,
+          dia_chi: document.querySelector('input[name="dia_chi"]').value,
+          tien_su_benh: document.querySelector('input[name="tien_su_benh"]').value
+        };
+        fetch('http://localhost:5000/patients/' + ma_benh_nhan, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedData)
+        })
+          .then(res => res.json())
+          .then(result => {
+            alert(result.message || "Cập nhật thành công!");
+            location.reload();  // Tải lại để hiển thị thông tin mới
+          })
+          .catch(error => {
+            alert("Lỗi khi cập nhật: " + error);
+          });
+      });
+    }
+  } else {
+    console.error("Không tìm thấy mã bệnh nhân trong localStorage");
+    document.getElementById('patient-info-view').innerHTML = "<p>Không tìm thấy thông tin bệnh nhân.</p>";
+  }
+</script>
+{% endblock %}
